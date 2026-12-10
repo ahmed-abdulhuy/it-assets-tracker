@@ -5,10 +5,14 @@ from app.models import Employee
 
 def create_employee(
     session,
-    name="Ahmed"
+    first_name="Ahmed",
+    last_name="Test",
+    **kwargs
 ):
     employee = Employee(
-        name=name
+        first_name=first_name,
+        last_name=last_name,
+        **kwargs
     )
 
     session.add(employee)
