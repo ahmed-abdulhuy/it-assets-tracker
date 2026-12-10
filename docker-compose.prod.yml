@@ -41,7 +41,7 @@ services:
     command: >
       sh -c "
         alembic upgrade head &&
-        python -m app.scripts.seed_all
+        python -m app.scripts.seeding.seed_all
       "
 
     restart: "no"
