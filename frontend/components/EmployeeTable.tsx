@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { employeeApi } from '@/lib/api'
 import { Employee, EmployeeUpdate } from '@/lib/types'
@@ -8,6 +8,8 @@ import { EmployeeForm } from '@/components/EmployeeForm'
 import { useDrawers } from '@/lib/drawers'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useToast } from '@/components/Toast'
+import { SearchBar } from '@/components/SearchBar'
+import { matches } from '@/lib/search'
 
 export function EmployeeTable() {
   const qc = useQueryClient()
@@ -21,6 +23,19 @@ export function EmployeeTable() {
   const [editing, setEditing]   = useState<Employee | null>(null)
   const [deleting, setDeleting] = useState<Employee | null>(null)
   const { openEmployee } = useDrawers()
+
+  const [query, setQuery] = useState('')
+  const [activeFilter, setActiveFilter] = useState<'' | 'active' | 'inactive'>('')
+
+  const filtered = useMemo(
+    () => (employees ?? []).filter(e =>
+      (!activeFilter || e.is_active === (activeFilter === 'active')) &&
+      matches(query, e.employee_id, e.first_name, e.last_name, e.email, e.job_title),
+    ),
+    [employees, query, activeFilter],
+  )
+
+  const clearFilters = () => { setQuery(''); setActiveFilter('') }
 
   const updateMutation = useMutation({
     mutationFn: (data: { id: number; payload: EmployeeUpdate }) => employeeApi.update(data.id, data.payload),
@@ -47,9 +62,35 @@ export function EmployeeTable() {
 
   return (
     <>
+      {!!employees?.length && (
+        <SearchBar
+          value={query}
+          onChange={setQuery}
+          placeholder="Search by ID, name, email, job title…  ( / )"
+          shown={filtered.length}
+          total={employees.length}
+        >
+          <div className="field">
+            <select
+              value={activeFilter}
+              onChange={e => setActiveFilter(e.target.value as '' | 'active' | 'inactive')}
+              aria-label="Filter by status"
+            >
+              <option value="">All employees</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
+        </SearchBar>
+      )}
       <div className="table-wrap">
         {!employees?.length ? (
           <div className="state-empty"><span className="state-icon">○</span>No employees found.</div>
+        ) : !filtered.length ? (
+          <div className="state-empty">
+            <span className="state-icon">○</span>No employees match your search.
+            <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={clearFilters}>Clear filters</button>
+          </div>
         ) : (
           <table>
             <thead>
@@ -63,7 +104,7 @@ export function EmployeeTable() {
               </tr>
             </thead>
             <tbody>
-              {employees.map(emp => (
+              {filtered.map(emp => (
                 <tr key={emp.employee_id}
                   className="clickable"
                   onClick={() => openEmployee(emp)}
