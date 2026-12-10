@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlmodel import Session
 from app import models, schemas
 from app.services.device_status_service import status_exists
 from app.crud.status import change_device_status

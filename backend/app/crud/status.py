@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy.orm import Session
+from sqlmodel import Session
 from fastapi import HTTPException, status as http_status
 from app import models, schemas
 

@@ -1,5 +1,5 @@
 from sqlalchemy.orm import sessionmaker
-from sqlmodel import SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine
 from app.env_settings import ENV_VARS
 
 
@@ -21,7 +21,7 @@ print("Creating engine with DATABASE_URL:", DATABASE_URL)
 engine = create_engine(DATABASE_URL, echo=True)
 print("Engine created successfully.", engine)
 
-SessionLocal = sessionmaker(engine, autocommit=False, autoflush=False)
+SessionLocal = sessionmaker(engine, class_=Session, autocommit=False, autoflush=False)
 
 
 def get_db():
