@@ -2,8 +2,12 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { historyApi, deviceApi, statusApi } from '@/lib/api'
-import { Device } from '@/lib/types'
+import { Device, DeviceHistoryEntry } from '@/lib/types'
 import { Drawer } from '@/components/Drawer'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { StatusTransitionModal } from '@/components/StatusTransitionModal'
+import { useDrawers } from '@/lib/drawers'
+import { useReturnAssignment } from '@/lib/hooks'
 import { useState } from 'react'
 
 function formatDate(iso: string) {
@@ -30,27 +34,20 @@ type Tab = 'assignments' | 'status-log'
 
 interface Props {
   device: Device
-  onClose: () => void
-  onChangeStatus: (c: Device) => void
 }
 
+export function DeviceHistoryDrawer({ device: initial }: Props) {
+  const { openEmployee, back, close, canGoBack } = useDrawers()
+  const [changingStatus, setChangingStatus] = useState(false)
+  const [returning, setReturning] = useState<DeviceHistoryEntry | null>(null)
+  const returnMutation = useReturnAssignment(() => setReturning(null))
 
-// function statusBadge(status: string) {
-//   const map: Record<string, string> = {
-//     available: 'badge-green', assigned: 'badge-amber',
-//     maintenance: 'badge-blue', retired: 'badge-gray',
-//   }
-//   return <span className={`badge ${map[status] ?? 'badge-gray'}`}>{status}</span>
-// }
-
-export function DeviceHistoryDrawer({ device, onClose, onChangeStatus }: Props) {
-  // const [tab, setTab] = useState<Tab>('assignments')
-  // const { data: history, isLoading, isError } = useQuery({
-  //   queryKey: ['device-history', device.device_id],
-  //   queryFn: () => historyApi.forDevice(device.device_id),
-  // })
-
-  // const active = history?.filter(h => !h.returned_at) ?? []
+  // Re-fetch so status changes / returns are reflected in the header.
+  const { data: device = initial } = useQuery({
+    queryKey: ['device', initial.device_id],
+    queryFn: () => deviceApi.get(initial.device_id),
+    placeholderData: initial,
+  })
 
   const [tab, setTab] = useState<Tab>('assignments')
  
@@ -73,11 +70,63 @@ export function DeviceHistoryDrawer({ device, onClose, onChangeStatus }: Props) 
   const isTerminal = currentMeta?.is_terminal ?? false
 
 
+  const current  = history?.find(h => !h.returned_at)
+  const returned = history?.filter(h => h.returned_at) ?? []
+
+  function renderCard(entry: DeviceHistoryEntry) {
+    const isActive = !entry.returned_at
+    return (
+      <div className="timeline-item" key={entry.assignment_id}>
+        <div className="timeline-line" />
+        <div className="timeline-dot-wrap">
+          <div className={`timeline-dot ${isActive ? 'active' : 'returned'}`} />
+        </div>
+        <div className={`timeline-card ${isActive ? 'active' : ''}`}>
+          <div className="timeline-card-title">
+            <button
+              type="button"
+              className="drawer-link"
+              title="Open employee"
+              onClick={() => openEmployee(entry.employee)}
+            >
+              {entry.employee.first_name} {entry.employee.last_name} →
+            </button>
+            {isActive && <span className="badge badge-amber" style={{ marginLeft: 8, verticalAlign: 'middle' }}>Active</span>}
+          </div>
+          {entry.employee.job_title && <div className="timeline-card-sub">{entry.employee.job_title}</div>}
+          {entry.employee.email && (
+            <div className="timeline-card-sub" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>{entry.employee.email}</div>
+          )}
+          <div className="timeline-card-dates">
+            <div className="timeline-date"><strong>Assigned</strong>{formatDate(entry.assigned_at)}</div>
+            <div className="timeline-date"><strong>Returned</strong>{entry.returned_at ? formatDate(entry.returned_at) : '—'}</div>
+            <div className="timeline-date"><strong>Duration</strong>{formatDuration(entry.assigned_at, entry.returned_at)}</div>
+            {entry.assigned_by && <div className="timeline-date"><strong>By</strong>{entry.assigned_by}</div>}
+          </div>
+          {entry.close_reason && (
+            <div style={{ marginTop: 8, fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--red)', background: 'var(--red-bg)', padding: '4px 8px', borderRadius: 'var(--radius)' }}>
+              {entry.close_reason}
+            </div>
+          )}
+          {isActive && (
+            <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={() => setReturning(entry)}>
+              ↩ Return
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <Drawer onClose={onClose}>
-      <button className="drawer-close" onClick={onClose}>✕</button>
+    <>
+    <Drawer onClose={close}>
+      <button className="drawer-close" onClick={close}>✕</button>
 
       <div className="drawer-header">
+        {canGoBack && (
+          <button className="drawer-back" onClick={back}>← Back</button>
+        )}
         <div className="drawer-label">Device · Assignment History</div>
         <div className="drawer-title">{device.device_type}</div>
         <div className="drawer-meta">
@@ -108,7 +157,7 @@ export function DeviceHistoryDrawer({ device, onClose, onChangeStatus }: Props) 
           <button
             className="btn btn-ghost btn-sm"
             style={{ width: '100%', justifyContent: 'center', marginTop: 4 }}
-            onClick={() => onChangeStatus(device)}
+            onClick={() => setChangingStatus(true)}
           >
             ⇄ Change Status
           </button>
@@ -144,49 +193,25 @@ export function DeviceHistoryDrawer({ device, onClose, onChangeStatus }: Props) 
         {tab === 'assignments' && (
           <>
             {loadingHistory && <div className="state-loading"><span className="state-icon">◌</span>Loading...</div>}
-            {!loadingHistory && !history?.length && (
-              <div className="state-empty"><span className="state-icon">○</span>Never assigned.</div>
-            )}
-            {history && history.length > 0 && (
+            {history && (
               <>
-                <div className="drawer-section-label">
-                  {history.length} assignment{history.length !== 1 ? 's' : ''}
-                  {history.filter(h => !h.returned_at).length > 0 && ' · 1 active'}
-                </div>
-                <div className="timeline">
-                  {history.map(entry => {
-                    const isActive = !entry.returned_at
-                    return (
-                      <div className="timeline-item" key={entry.assignment_id}>
-                        <div className="timeline-line" />
-                        <div className="timeline-dot-wrap">
-                          <div className={`timeline-dot ${isActive ? 'active' : 'returned'}`} />
-                        </div>
-                        <div className={`timeline-card ${isActive ? 'active' : ''}`}>
-                          <div className="timeline-card-title">
-                            {entry.employee.first_name} {entry.employee.last_name}
-                            {isActive && <span className="badge badge-amber" style={{ marginLeft: 8, verticalAlign: 'middle' }}>Active</span>}
-                          </div>
-                          {entry.employee.job_title && <div className="timeline-card-sub">{entry.employee.job_title}</div>}
-                          {entry.employee.email && (
-                            <div className="timeline-card-sub" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>{entry.employee.email}</div>
-                          )}
-                          <div className="timeline-card-dates">
-                            <div className="timeline-date"><strong>Assigned</strong>{formatDate(entry.assigned_at)}</div>
-                            <div className="timeline-date"><strong>Returned</strong>{entry.returned_at ? formatDate(entry.returned_at) : '—'}</div>
-                            <div className="timeline-date"><strong>Duration</strong>{formatDuration(entry.assigned_at, entry.returned_at)}</div>
-                            {entry.assigned_by && <div className="timeline-date"><strong>By</strong>{entry.assigned_by}</div>}
-                          </div>
-                          {entry.close_reason && (
-                            <div style={{ marginTop: 8, fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--red)', background: 'var(--red-bg)', padding: '4px 8px', borderRadius: 'var(--radius)' }}>
-                              {entry.close_reason}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
+                <div className="drawer-section-label">Current holder</div>
+                {current ? (
+                  <div className="timeline">{renderCard(current)}</div>
+                ) : (
+                  <div className="state-empty" style={{ marginBottom: 24 }}>
+                    <span className="state-icon">○</span>Not assigned.
+                  </div>
+                )}
+
+                {returned.length > 0 && (
+                  <>
+                    <div className="drawer-section-label" style={{ marginTop: 28 }}>
+                      History · {returned.length}
+                    </div>
+                    <div className="timeline">{returned.map(renderCard)}</div>
+                  </>
+                )}
               </>
             )}
           </>
@@ -253,5 +278,30 @@ export function DeviceHistoryDrawer({ device, onClose, onChangeStatus }: Props) 
         )}
       </div>
     </Drawer>
+
+    {changingStatus && (
+      <StatusTransitionModal
+        device={device}
+        onClose={() => setChangingStatus(false)}
+        onSuccess={() => setChangingStatus(false)}
+      />
+    )}
+
+    {returning && (
+      <ConfirmDialog
+        title="Return Device"
+        message={
+          <>
+            Mark <strong>{device.device_type}</strong> as returned from{' '}
+            <strong>{returning.employee.first_name} {returning.employee.last_name}</strong>?
+          </>
+        }
+        confirmLabel="Confirm Return"
+        loading={returnMutation.isPending}
+        onConfirm={() => returnMutation.mutate(returning.assignment_id)}
+        onCancel={() => setReturning(null)}
+      />
+    )}
+    </>
   )
 }

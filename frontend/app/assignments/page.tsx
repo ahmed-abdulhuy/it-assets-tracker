@@ -6,6 +6,7 @@ import { assignmentApi } from '@/lib/api'
 import { AssignmentTable } from '@/components/AssignmentTable'
 import { AssignmentForm } from '@/components/AssignmentForm'
 import { ToastProvider, useToast } from '@/components/Toast'
+import { DrawerProvider } from '@/components/DrawerContext'
 
 function PageContent() {
   const qc = useQueryClient() 
@@ -51,5 +52,5 @@ function PageContent() {
 }
 
 export default function AssignmentsPage() {
-  return <ToastProvider><PageContent /></ToastProvider>
+  return <ToastProvider><DrawerProvider><PageContent /></DrawerProvider></ToastProvider>
 }

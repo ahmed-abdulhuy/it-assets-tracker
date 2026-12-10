@@ -6,6 +6,7 @@ import { employeeApi } from '@/lib/api'
 import { EmployeeTable } from '@/components/EmployeeTable'
 import { EmployeeForm } from '@/components/EmployeeForm'
 import { ToastProvider, useToast } from '@/components/Toast'
+import { DrawerProvider } from '@/components/DrawerContext'
 
 function PageContent() {
   const qc = useQueryClient()
@@ -50,5 +51,5 @@ function PageContent() {
 }
 
 export default function EmployeesPage() {
-  return <ToastProvider><PageContent /></ToastProvider>
+  return <ToastProvider><DrawerProvider><PageContent /></DrawerProvider></ToastProvider>
 }

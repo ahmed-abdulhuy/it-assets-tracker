@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { assignmentApi } from '@/lib/api'
 import { AssignmentDetailed } from '@/lib/types'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { useToast } from '@/components/Toast'
+import { useDrawers } from '@/lib/drawers'
+import { useReturnAssignment } from '@/lib/hooks'
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-GB', {
@@ -14,8 +15,6 @@ function formatDate(iso: string) {
 }
 
 export function AssignmentTable() {
-  const qc = useQueryClient()
-  const { toast } = useToast()
 
   const { data: assignments, isLoading, isError } = useQuery({
     queryKey: ['assignments'],
@@ -24,16 +23,8 @@ export function AssignmentTable() {
 
   const [returning, setReturning] = useState<AssignmentDetailed | null>(null)
 
-  const returnMutation = useMutation({
-    mutationFn: (id: number) => assignmentApi.return(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['assignments'] })
-      qc.invalidateQueries({ queryKey: ['devices'] })
-      toast('Device returned successfully.', 'success')
-      setReturning(null)
-    },
-    onError: (e: Error) => toast(e.message, 'error'),
-  })
+  const returnMutation = useReturnAssignment(() => setReturning(null))
+  const { openEmployee, openDevice } = useDrawers()
 
   if (isLoading) return <div className="state-loading"><span className="state-icon">◌</span>Loading assignments...</div>
   if (isError)   return <div className="state-error"><span className="state-icon">✕</span>Failed to load assignments.</div>
@@ -68,11 +59,11 @@ export function AssignmentTable() {
                   <tr key={a.assignment_id}>
                     <td className="td-mono">{a.assignment_id}</td>
                     <td>
-                      <strong>{a.device.device_type}</strong>
+                      <strong><button type="button" className="drawer-link" onClick={() => openDevice(a.device)}>{a.device.device_type}</button></strong>
                       {a.device.model && <div style={{ fontSize: 11, color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>{a.device.model}</div>}
                     </td>
                     <td>
-                      <strong>{a.employee.first_name} {a.employee.last_name}</strong>
+                      <strong><button type="button" className="drawer-link" onClick={() => openEmployee(a.employee)}>{a.employee.first_name} {a.employee.last_name}</button></strong>
                       {a.employee.job_title && <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>{a.employee.job_title}</div>}
                     </td>
                     <td className="td-mono">{a.assigned_by ?? '—'}</td>
@@ -113,8 +104,8 @@ export function AssignmentTable() {
                 {returned.map(a => (
                   <tr key={a.assignment_id} style={{ opacity: 0.6 }}>
                     <td className="td-mono">{a.assignment_id}</td>
-                    <td>{a.device.device_type}</td>
-                    <td>{a.employee.first_name} {a.employee.last_name}</td>
+                    <td><button type="button" className="drawer-link" onClick={() => openDevice(a.device)}>{a.device.device_type}</button></td>
+                    <td><button type="button" className="drawer-link" onClick={() => openEmployee(a.employee)}>{a.employee.first_name} {a.employee.last_name}</button></td>
                     <td className="td-mono">{formatDate(a.assigned_at)}</td>
                     <td className="td-mono">
                       <span className="badge badge-gray">{formatDate(a.returned_at!)}</span>

@@ -40,7 +40,11 @@ export function StatusTransitionModal({ device, onClose, onSuccess }: Props) {
     onSuccess: (updated) => {
       qc.invalidateQueries({ queryKey: ['devices'] })
       qc.invalidateQueries({ queryKey: ['assignments'] })
+      qc.invalidateQueries({ queryKey: ['device', device.device_id] })
       qc.invalidateQueries({ queryKey: ['device-history', device.device_id] })
+      qc.invalidateQueries({ queryKey: ['device-status-log', device.device_id] })
+      // A transition with requires_return closes the active assignment.
+      qc.invalidateQueries({ queryKey: ['employee-history'] })
       toast(`Status changed to "${selected!.to_status_obj.label}".`, 'success')
       onSuccess(updated)
       onClose()
