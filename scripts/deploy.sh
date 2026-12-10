@@ -1,8 +1,9 @@
 #!/bin/bash
+set -e
 
 
 echo "Creating database backup..."
-./backup-db.sh
+"$(dirname "$0")/backup-db.sh"
 
 echo "Pulling latest code..."
 git pull origin production
