@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { deviceApi, statusApi } from '@/lib/api'
 import { Device } from '@/lib/types'
@@ -9,6 +9,8 @@ import { useDrawers } from '@/lib/drawers'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useToast } from '@/components/Toast'
 import { StatusTransitionModal } from './StatusTransitionModal'
+import { SearchBar } from './SearchBar'
+import { matches } from '@/lib/search'
 
 function StatusBadge({
   device,
@@ -61,6 +63,33 @@ export function DeviceTable() {
   const { openDevice } = useDrawers()
   const [changingStatus, setChangingStatus] = useState<Device | null>(null)
 
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+  const [typeFilter, setTypeFilter] = useState('')
+
+  const { data: allStatuses } = useQuery({
+    queryKey: ['statuses'],
+    queryFn: statusApi.list,
+    staleTime: Infinity,
+  })
+
+  const deviceTypes = useMemo(
+    () => [...new Set((devices ?? []).map(d => d.device_type))].sort((a, b) => a.localeCompare(b)),
+    [devices],
+  )
+
+  const filtered = useMemo(
+    () => (devices ?? []).filter(d =>
+      (!statusFilter || d.status === statusFilter) &&
+      (!typeFilter || d.device_type === typeFilter) &&
+      matches(query, d.device_id, d.device_type, d.model, d.specs, d.status,
+        allStatuses?.find(s => s.status === d.status)?.label),
+    ),
+    [devices, allStatuses, query, statusFilter, typeFilter],
+  )
+
+  const clearFilters = () => { setQuery(''); setStatusFilter(''); setTypeFilter('') }
+
 
   const updateMutation = useMutation({
     mutationFn: (data: { id: number; payload: Partial<Device> }) => deviceApi.update(data.id, data.payload as Parameters<typeof deviceApi.update>[1]),
@@ -87,9 +116,36 @@ export function DeviceTable() {
 
   return (
     <>
+      {!!devices?.length && (
+        <SearchBar
+          value={query}
+          onChange={setQuery}
+          placeholder="Search by ID, type, model, specs, status…  ( / )"
+          shown={filtered.length}
+          total={devices.length}
+        >
+          <div className="field">
+            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Filter by status">
+              <option value="">All statuses</option>
+              {allStatuses?.map(s => <option key={s.status} value={s.status}>{s.label}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} aria-label="Filter by type">
+              <option value="">All types</option>
+              {deviceTypes.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+        </SearchBar>
+      )}
       <div className="table-wrap">
         {!devices?.length ? (
           <div className="state-empty"><span className="state-icon">○</span>No devices found.</div>
+        ) : !filtered.length ? (
+          <div className="state-empty">
+            <span className="state-icon">○</span>No devices match your search.
+            <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={clearFilters}>Clear filters</button>
+          </div>
         ) : (
           <table>
             <thead>
@@ -103,7 +159,7 @@ export function DeviceTable() {
               </tr>
             </thead>
             <tbody>
-              {devices.map(c => (
+              {filtered.map(c => (
                 <tr key={c.device_id}
                   className="clickable"
                   onClick={() => openDevice(c)}
