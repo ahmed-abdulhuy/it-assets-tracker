@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from typing import List
-from sqlalchemy.orm import Session
+from sqlmodel import Session
 from app import schemas
 from app.crud import status as crud_status
 from app.database import get_db

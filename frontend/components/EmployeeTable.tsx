@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { employeeApi } from '@/lib/api'
 import { Employee, EmployeeUpdate } from '@/lib/types'
 import { EmployeeForm } from '@/components/EmployeeForm'
-import { EmployeeHistoryDrawer } from '@/components/EmployeeHistoryDrawer'
+import { useDrawers } from '@/lib/drawers'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useToast } from '@/components/Toast'
 
@@ -20,7 +20,7 @@ export function EmployeeTable() {
 
   const [editing, setEditing]   = useState<Employee | null>(null)
   const [deleting, setDeleting] = useState<Employee | null>(null)
-  const [viewingHistory, setViewingHistory] = useState<Employee | null>(null)
+  const { openEmployee } = useDrawers()
 
   const updateMutation = useMutation({
     mutationFn: (data: { id: number; payload: EmployeeUpdate }) => employeeApi.update(data.id, data.payload),
@@ -66,7 +66,7 @@ export function EmployeeTable() {
               {employees.map(emp => (
                 <tr key={emp.employee_id}
                   className="clickable"
-                  onClick={() => setViewingHistory(emp)}
+                  onClick={() => openEmployee(emp)}
                 >
                   <td className="td-mono">{emp.employee_id}</td>
                   <td><strong>{emp.first_name} {emp.last_name}</strong></td>
@@ -79,8 +79,8 @@ export function EmployeeTable() {
                   </td>
                   <td>
                     <div className="td-actions">
-                      <button className="btn btn-ghost btn-sm" onClick={() => setEditing(emp)}>Edit</button>
-                      <button className="btn btn-danger btn-sm" onClick={() => setDeleting(emp)}>Delete</button>
+                      <button className="btn btn-ghost btn-sm" onClick={e => { e.stopPropagation(); setEditing(emp) }}>Edit</button>
+                      <button className="btn btn-danger btn-sm" onClick={e => { e.stopPropagation(); setDeleting(emp) }}>Delete</button>
                     </div>
                   </td>
                 </tr>
@@ -93,12 +93,6 @@ export function EmployeeTable() {
         CLICK A ROW TO VIEW ASSET HISTORY
       </p>
  
-      {viewingHistory && (
-        <EmployeeHistoryDrawer
-          employee={viewingHistory}
-          onClose={() => setViewingHistory(null)}
-        />
-      )}
 
       {editing && (
         <EmployeeForm

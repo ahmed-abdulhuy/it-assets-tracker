@@ -6,6 +6,7 @@ import { deviceApi } from '@/lib/api'
 import { DeviceTable } from '@/components/DeviceTable'
 import { DeviceForm } from '@/components/DeviceForm'
 import { ToastProvider, useToast } from '@/components/Toast'
+import { DrawerProvider } from '@/components/DrawerContext'
 
 function PageContent() {
   const qc = useQueryClient()
@@ -50,5 +51,5 @@ function PageContent() {
 }
 
 export default function DevicesPage() {
-  return <ToastProvider><PageContent /></ToastProvider>
+  return <ToastProvider><DrawerProvider><PageContent /></DrawerProvider></ToastProvider>
 }

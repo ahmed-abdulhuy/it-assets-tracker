@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlmodel import Session
 from app import schemas
 from app.crud import employee as crud_employee
 from app.crud import assignment as crud_assignment

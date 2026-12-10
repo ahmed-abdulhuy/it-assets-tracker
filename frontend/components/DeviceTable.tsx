@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { deviceApi, statusApi } from '@/lib/api'
 import { Device } from '@/lib/types'
 import { DeviceForm } from '@/components/DeviceForm'
-import { DeviceHistoryDrawer } from '@/components/DeviceHistoryDrawer'
+import { useDrawers } from '@/lib/drawers'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useToast } from '@/components/Toast'
 import { StatusTransitionModal } from './StatusTransitionModal'
@@ -58,7 +58,7 @@ export function DeviceTable() {
 
   const [editing, setEditing]   = useState<Device | null>(null)
   const [deleting, setDeleting] = useState<Device | null>(null)
-  const [viewingHistory, setViewingHistory] = useState<Device | null>(null)
+  const { openDevice } = useDrawers()
   const [changingStatus, setChangingStatus] = useState<Device | null>(null)
 
 
@@ -106,7 +106,7 @@ export function DeviceTable() {
               {devices.map(c => (
                 <tr key={c.device_id}
                   className="clickable"
-                  onClick={() => setViewingHistory(c)}
+                  onClick={() => openDevice(c)}
                 >
                   <td className="td-mono">{c.device_id}</td>
                   <td><strong>{c.device_type}</strong></td>
@@ -140,24 +140,10 @@ export function DeviceTable() {
         <StatusTransitionModal
           device={changingStatus}
           onClose={() => setChangingStatus(null)}
-          onSuccess={(updated) => {
-            setChangingStatus(null)
-            // If history drawer is open for this device, refresh it
-            if (viewingHistory?.device_id === updated.device_id) {
-              setViewingHistory(updated)
-            }
-          }}
+          onSuccess={() => setChangingStatus(null)}
         />
       )}
  
-      {/* History drawer */}
-      {viewingHistory && (
-        <DeviceHistoryDrawer
-          device={viewingHistory}
-          onClose={() => setViewingHistory(null)}
-          onChangeStatus={(c) => { setChangingStatus(c) }}
-        />
-      )}
 
       {editing && (
         <DeviceForm
