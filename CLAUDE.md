@@ -33,7 +33,7 @@ npm run lint
 npm run build
 ```
 
-Production: `docker-compose.prod.yml` with nginx in front (`/` → frontend, `/api/` → backend with the prefix stripped). See `README.prod.md`, but note it references scripts (`deploy.ps1`, `update.ps1`, `.env.prod.example`) that don't exist in the repo; the actual scripts are `scripts/deploy.sh` and `scripts/backup-db.sh`.
+Production: `docker-compose.prod.yml` with nginx in front (published on host port 8081 → container 80) (`/` → frontend, `/api/` → backend with the prefix stripped). See `README.prod.md`, but note it references scripts (`deploy.ps1`, `update.ps1`, `.env.prod.example`) that don't exist in the repo; the actual scripts are `scripts/deploy.sh` and `scripts/backup-db.sh`.
 
 ## Backend architecture
 
