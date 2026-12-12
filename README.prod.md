@@ -60,8 +60,8 @@ The script will:
 
 From any machine on the same network:
 ```
-http://<server-ip>        ← Main application
-http://<server-ip>/api/docs  ← FastAPI Swagger UI
+http://<server-ip>:8081   ← Main application
+http://<server-ip>:8081/api/docs  ← FastAPI Swagger UI
 ```
 
 pgAdmin (database admin) is available **on the server only**:
@@ -128,7 +128,7 @@ docker exec -i ffi-inventory-db psql -U ffi_user ffi_assets < backup_20250101.sq
 
 ```
 Browser (any PC on LAN)
-        │  HTTP :80
+        │  HTTP :8081
         ▼
   ┌───────────┐
   │   Nginx   │  (ffi-nginx) — only container with a public port
@@ -146,7 +146,7 @@ Browser (any PC on LAN)
                                             │  database   │
                                             └─────────────┘
 All four containers share the ffi-network bridge.
-Only Nginx (port 80) is reachable from outside Docker.
+Only Nginx (host port 8081 → container 80) is reachable from outside Docker.
 Database port 5432 is never exposed.
 ```
 
