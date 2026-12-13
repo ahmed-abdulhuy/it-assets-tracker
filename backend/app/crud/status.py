@@ -1,7 +1,15 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from sqlmodel import Session
 from fastapi import HTTPException, status as http_status
 from app import models, schemas
+
+# Allow for small clock differences between the browser and the server.
+FUTURE_TOLERANCE = timedelta(minutes=1)
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Treat naive datetimes as UTC so they compare with aware ones."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
 def get_all_statuses(db: Session):
@@ -45,25 +53,46 @@ def change_device_status(db: Session, device_id: int, payload: schemas.StatusCha
                             detail=f"Transition from '{current}' to '{target}' is not allowed.")
 
 
-    # 4. If transition requires_return, close active assignment
+    # 4. Resolve and validate the effective date
+    now = datetime.now(timezone.utc)
+    effective = _as_utc(payload.effective_at) if payload.effective_at else now
+    if effective > now + FUTURE_TOLERANCE:
+        raise HTTPException(http_status.HTTP_400_BAD_REQUEST,
+                            detail="Effective date cannot be in the future.")
+
+    last_log = (
+        db.query(models.DeviceStatusLog)
+        .filter(models.DeviceStatusLog.device_id == device_id)
+        .order_by(models.DeviceStatusLog.effective_at.desc())
+        .first()
+    )
+    if last_log and effective < _as_utc(last_log.effective_at):
+        raise HTTPException(http_status.HTTP_400_BAD_REQUEST,
+                            detail="Effective date cannot be earlier than the device's last status change.")
+
+    # 5. If transition requires_return, close active assignment
     if transition.requires_return:
         active = db.query(models.DeviceAssignment).filter(
             models.DeviceAssignment.device_id == device_id,
             models.DeviceAssignment.returned_at == None  # noqa: E711
         ).first()
         if active:
-            active.returned_at  = datetime.now(timezone.utc)
+            if effective < _as_utc(active.assigned_at):
+                raise HTTPException(http_status.HTTP_400_BAD_REQUEST,
+                                    detail="Effective date cannot be earlier than the assignment date.")
+            active.returned_at = effective
 
-    # 5. Apply status change
+    # 6. Apply status change
     device.status = target
 
-    # 6. Write audit log
+    # 7. Write audit log
     db.add(models.DeviceStatusLog(
-        device_id = device_id,
-        from_status = current,
-        to_status   = target,
-        changed_by  = payload.changed_by,
-        note        = payload.note,
+        device_id    = device_id,
+        from_status  = current,
+        to_status    = target,
+        changed_by   = payload.changed_by,
+        note         = payload.note,
+        effective_at = effective,
     ))
 
     db.commit()
@@ -80,6 +109,9 @@ def get_status_log(db: Session, device_id: int):
     return (
         db.query(models.DeviceStatusLog)
         .filter(models.DeviceStatusLog.device_id == device_id)
-        .order_by(models.DeviceStatusLog.changed_at.desc())
+        .order_by(
+            models.DeviceStatusLog.effective_at.desc(),
+            models.DeviceStatusLog.changed_at.desc(),
+        )
         .all()
     )

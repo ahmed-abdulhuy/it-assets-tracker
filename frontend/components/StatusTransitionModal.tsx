@@ -6,6 +6,12 @@ import { statusApi, deviceApi } from '@/lib/api'
 import { Device, DeviceStatusTransition } from '@/lib/types'
 import { useToast } from '@/components/Toast'
 
+// Value for <input type="datetime-local"> in the browser's local time.
+function toLocalInput(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 interface Props {
   device: Device
   onClose: () => void
@@ -18,6 +24,7 @@ export function StatusTransitionModal({ device, onClose, onSuccess }: Props) {
   const [selected, setSelected] = useState<DeviceStatusTransition | null>(null)
   const [note, setNote]         = useState('')
   const [changedBy, setChangedBy] = useState('')
+  const [effectiveAt, setEffectiveAt] = useState(() => toLocalInput(new Date()))
 
   const { data: transitions, isLoading } = useQuery({
     queryKey: ['transitions', device.status],
@@ -36,6 +43,8 @@ export function StatusTransitionModal({ device, onClose, onSuccess }: Props) {
       to_status:  selected!.to_status,
       changed_by: changedBy || undefined,
       note:       note      || undefined,
+      // datetime-local is local time; toISOString converts it to UTC.
+      effective_at: effectiveAt ? new Date(effectiveAt).toISOString() : undefined,
     }),
     onSuccess: (updated) => {
       qc.invalidateQueries({ queryKey: ['devices'] })
@@ -197,6 +206,20 @@ export function StatusTransitionModal({ device, onClose, onSuccess }: Props) {
                     }
                     value={note}
                     onChange={e => setNote(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label>
+                    Effective Date{' '}
+                    <span style={{ color: 'var(--text-dim)' }}>
+                      {selected.requires_return ? '(also the assignment return date)' : '(defaults to now)'}
+                    </span>
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={effectiveAt}
+                    max={toLocalInput(new Date())}
+                    onChange={e => setEffectiveAt(e.target.value)}
                   />
                 </div>
               </div>
