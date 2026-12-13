@@ -259,7 +259,10 @@ export function DeviceHistoryDrawer({ device: initial }: Props) {
                             )}
                           </div>
                           <div className="timeline-card-dates" style={{ marginTop: 8 }}>
-                            <div className="timeline-date"><strong>When</strong>{formatDateTime(entry.changed_at)}</div>
+                            <div className="timeline-date"><strong>When</strong>{formatDateTime(entry.effective_at ?? entry.changed_at)}</div>
+                            {entry.effective_at && Math.abs(new Date(entry.effective_at).getTime() - new Date(entry.changed_at).getTime()) > 60_000 && (
+                              <div className="timeline-date" style={{ color: 'var(--text-dim)' }}><strong>Recorded</strong>{formatDateTime(entry.changed_at)}</div>
+                            )}
                             {entry.changed_by && <div className="timeline-date"><strong>By</strong>{entry.changed_by}</div>}
                           </div>
                           {entry.note && (

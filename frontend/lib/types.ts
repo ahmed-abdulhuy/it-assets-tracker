@@ -114,6 +114,7 @@ export interface StatusChangeRequest {
   to_status: string
   changed_by?: string
   note?: string
+  effective_at?: string  // ISO; defaults to now on the server
 }
  
 export interface DeviceStatusLogEntry {
@@ -124,4 +125,5 @@ export interface DeviceStatusLogEntry {
   changed_by: string | null
   note: string | null
   changed_at: string
+  effective_at: string
 }

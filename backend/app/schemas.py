@@ -163,6 +163,7 @@ class StatusChangeRequest(SQLModel):
     to_status:  str
     changed_by: Optional[str] = None
     note:       Optional[str] = None
+    effective_at: Optional[datetime] = None  # Defaults to now if not provided
  
 
 class DeviceStatusLogOut(SQLModel):
@@ -173,5 +174,6 @@ class DeviceStatusLogOut(SQLModel):
     changed_by:  Optional[str] = None
     note:        Optional[str] = None
     changed_at:  datetime
+    effective_at: datetime
  
     model_config = ConfigDict(from_attributes=True)

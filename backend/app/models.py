@@ -222,6 +222,15 @@ class DeviceStatusLog(SQLModel, table=True):
         )
     )
 
+    # When the change actually happened (may be backdated); changed_at is when it was recorded.
+    effective_at: datetime | None = Field(
+        sa_column=Column(
+            DateTime(timezone=True),
+            server_default=func.now(),
+            nullable=False
+        )
+    )
+
     device: Optional["Device"] = Relationship(
         back_populates="status_logs"
     )
